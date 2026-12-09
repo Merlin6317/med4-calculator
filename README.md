@@ -30,6 +30,12 @@
 python calories.py
 ```
 
+В Linux/macOS:
+
+```bash
+python3 calories.py
+```
+
 ## Пример работы
 
 ```

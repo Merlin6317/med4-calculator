@@ -30,6 +30,12 @@
 python calories.py
 ```
 
+## Проверка стиля
+
+```bash
+flake8 calories.py
+```
+
 ## Пример работы
 
 ```

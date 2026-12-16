@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Калорийность питания пациентов</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="page-header">
+    <h1>Калорийность питания пациентов</h1>
+    <p class="subtitle">Информационная система · вариант 11</p>
+  </header>
+
+  <!-- Сообщение о связи с сервером (показывается при ошибке) -->
+  <p id="status" class="message message-error" hidden></p>
+
+  <!-- Вкладки -->
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab active" data-tab="doctors"
+            role="tab" aria-selected="true">Врачи</button>
+    <button type="button" class="tab" data-tab="patients"
+            role="tab" aria-selected="false">Пациенты</button>
+    <button type="button" class="tab" data-tab="meal"
+            role="tab" aria-selected="false">Расчёт</button>
+    <button type="button" class="tab" data-tab="history"
+            role="tab" aria-selected="false">История</button>
+  </nav>
+
+  <main>
+    <!-- ========================= ВРАЧИ ========================= -->
+    <section id="tab-doctors" class="tab-panel">
+      <section class="card">
+        <h2>Добавить врача</h2>
+        <form id="add-form" class="form-grid">
+          <label>ФИО
+            <input type="text" name="full_name" required maxlength="150"
+                   placeholder="Иванов Иван Иванович">
+          </label>
+          <label>Специальность
+            <input type="text" name="specialty" required maxlength="100"
+                   placeholder="Терапевт">
+          </label>
+          <label>Номер кабинета
+            <input type="text" name="cabinet" required maxlength="10"
+                   placeholder="205">
+          </label>
+          <label>Время приёма
+            <input type="time" name="reception_time" required>
+          </label>
+          <div class="form-actions">
+            <button type="submit">Добавить</button>
+          </div>
+        </form>
+        <p id="add-message" class="message" hidden></p>
+      </section>
+
+      <section class="card">
+        <h2>Поиск по специальности</h2>
+        <form id="search-form" class="search-row">
+          <input type="search" name="query" placeholder="Терапевт"
+                 aria-label="Специальность">
+          <button type="submit">Найти</button>
+          <button type="button" id="show-all" class="secondary">
+            Показать всех
+          </button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Результаты</h2>
+        <div id="results">
+          <p class="hint">Введите специальность и нажмите «Найти»</p>
+        </div>
+      </section>
+    </section>
+
+    <!-- ======================= ПАЦИЕНТЫ ======================== -->
+    <section id="tab-patients" class="tab-panel" hidden>
+      <section class="card">
+        <h2>Добавить пациента</h2>
+        <form id="patient-form" class="form-grid">
+          <label>ФИО
+            <input type="text" name="full_name" required maxlength="150"
+                   placeholder="Петров Пётр Петрович">
+          </label>
+          <label>Дата рождения
+            <input type="date" name="birth_date" required min="1900-01-01">
+          </label>
+          <label>Пол
+            <select name="sex" required>
+              <option value="М">Мужской</option>
+              <option value="Ж">Женский</option>
+            </select>
+          </label>
+          <label>Полис ОМС (16 цифр)
+            <input type="text" name="policy_number" required
+                   inputmode="numeric" pattern="[0-9 ]{16,19}"
+                   placeholder="7700000000000000">
+          </label>
+          <label>Лечащий врач
+            <select name="doctor_id" class="doctor-select">
+              <option value="">— не назначен —</option>
+            </select>
+          </label>
+          <div class="form-actions">
+            <button type="submit">Добавить</button>
+          </div>
+        </form>
+        <p id="patient-message" class="message" hidden></p>
+      </section>
+
+      <section class="card">
+        <h2>Список пациентов</h2>
+        <div class="table-wrap">
+          <table id="patients-table">
+            <thead>
+              <tr>
+                <th>ФИО</th><th>Возраст</th><th>Пол</th>
+                <th>Полис ОМС</th><th>Лечащий врач</th><th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <!-- ======================== РАСЧЁТ ========================= -->
+    <section id="tab-meal" class="tab-panel" hidden>
+      <section class="card">
+        <h2>Расчёт калорийности приёма пищи</h2>
+        <form id="meal-form" class="form-grid">
+          <label>Пациент
+            <select name="patient_id" id="meal-patient" required>
+              <option value="">— выберите пациента —</option>
+            </select>
+          </label>
+          <label>Врач
+            <select name="doctor_id" id="meal-doctor" class="doctor-select">
+              <option value="">— не указан —</option>
+            </select>
+          </label>
+          <label>Приём пищи
+            <select name="meal_type" id="meal-type" required></select>
+          </label>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Продукты</h2>
+        <form id="product-form" class="product-row">
+          <label>Продукт
+            <input type="text" name="name" required maxlength="100"
+                   placeholder="Гречка">
+          </label>
+          <label>Масса, г
+            <input type="text" name="mass_g" required inputmode="decimal"
+                   placeholder="150">
+          </label>
+          <label>Ккал на 100 г
+            <input type="text" name="kcal_per_100g" required
+                   inputmode="decimal" placeholder="110">
+          </label>
+          <button type="submit">Добавить продукт</button>
+        </form>
+        <p id="product-message" class="message message-error" hidden></p>
+
+        <div class="table-wrap">
+          <table id="products-table">
+            <thead>
+              <tr>
+                <th>Продукт</th><th class="num">Масса, г</th>
+                <th class="num">Ккал/100 г</th><th class="num">Ккал</th><th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="hint" id="products-empty">
+          Добавьте продукты по одному — промежуточный итог появится сразу.
+        </p>
+
+        <div class="total-row">
+          <span>Итого: <strong id="meal-total">0</strong> ккал</span>
+          <button type="button" id="save-meal">Рассчитать и сохранить</button>
+        </div>
+        <p id="meal-message" class="message" hidden></p>
+      </section>
+    </section>
+
+    <!-- ======================== ИСТОРИЯ ======================== -->
+    <section id="tab-history" class="tab-panel" hidden>
+      <section class="card">
+        <h2>История расчётов</h2>
+        <div class="search-row">
+          <select id="history-patient" aria-label="Пациент">
+            <option value="">Все пациенты</option>
+          </select>
+          <button type="button" id="download-csv">Скачать CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table id="history-table">
+            <thead>
+              <tr>
+                <th>Дата</th><th>Пациент</th><th>Врач</th><th>Приём</th>
+                <th>Состав</th><th class="num">Ккал</th><th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="hint" id="history-summary"></p>
+      </section>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

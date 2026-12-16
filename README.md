@@ -74,6 +74,27 @@ flake8 calories.py
 Следующий этап работы — информационная система с фронтендом,
 бэкендом и базой данных PostgreSQL на основе этого калькулятора.
 Она находится в папке [`medical_project/`](medical_project/README.md).
+Техническое задание на систему — [`docs/Техническое_задание_вариант_11.docx`](docs/Техническое_задание_вариант_11.docx).
+
+Структура репозитория:
+
+```
+med4-calculator/
+├── calories.py          # этап 1: консольный калькулятор калорийности
+├── CHANGELOG.md
+├── README.md
+├── docs/
+│   └── Техническое_задание_вариант_11.docx
+└── medical_project/     # этап 2: информационная система
+    ├── backend/
+    ├── frontend/
+    ├── sql/
+    ├── diagrams/
+    ├── .env.example
+    ├── .gitignore
+    ├── README.md
+    └── requirements.txt
+```
 
 ## Автор
 

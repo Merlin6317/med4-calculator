@@ -1,0 +1,93 @@
+@startuml sequence_diagram
+' Диаграмма последовательностей: врач рассчитывает и сохраняет
+' калорийность приёма пищи пациента (вариант 11).
+' Соответствует коду frontend/script.js и backend/app.py.
+
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam responseMessageBelowArrow true
+skinparam sequence {
+  ParticipantBorderColor #1F3DA8
+  ParticipantBackgroundColor #FFFFFF
+  ActorBorderColor #1F3DA8
+  LifeLineBorderColor #999999
+  GroupBorderColor #999999
+}
+
+title Сценарий «Врач рассчитывает калорийность приёма пищи»
+
+autonumber
+actor "Врач" as doctor
+participant "Браузер\n(script.js)" as ui
+participant "Flask API\n(app.py)" as api
+participant "validators" as val
+participant "calculator" as calc
+participant "MeasurementRepository" as repo
+database "PostgreSQL" as db
+
+== Ввод данных ==
+doctor -> ui : выбирает пациента и тип приёма пищи
+ui -> ui : подставляет лечащего врача пациента
+
+loop для каждого продукта
+  doctor -> ui : название, масса (г), ккал на 100 г
+  ui -> ui : проверка: масса 0–5000, ккал 0–900
+  alt ошибка ввода
+    ui --> doctor : «Проверьте продукт: ...»
+  else данные верны
+    ui -> ui : calculateProductCalories()\nпредварительный итог
+    ui --> doctor : строка продукта и «Итого: N ккал»
+  end
+end
+
+== Расчёт и сохранение ==
+doctor -> ui : «Рассчитать и сохранить»
+ui -> api : POST /api/measurements\n{patient_id, doctor_id, meal_type, products[]}
+activate api
+
+api -> val : validate_measurement(data)
+alt данные неверны
+  val --> api : ValidationError(errors)
+  api --> ui : 400 Bad Request\n{error, details}
+  ui --> doctor : список ошибок под формой
+else данные верны
+  val --> api : patient_id, doctor_id, meal_type,\nproducts: list[Product]
+
+  api -> calc : calculate_total_calories(products)
+  activate calc
+  calc -> calc : Σ mass × kcal_per_100g / 100
+  calc --> api : total
+  api -> calc : round_kcal(total)
+  calc --> api : total_kcal (0,1 ккал)
+  deactivate calc
+
+  api -> db : get_connection()
+  alt база данных недоступна
+    db --> api : OperationalError
+    api --> ui : 503 Service Unavailable
+    ui --> doctor : сообщение вверху страницы:\n«База данных недоступна, повторите позже»
+  else подключение установлено
+    api -> repo : create(patient_id, doctor_id,\nmeal_type, products, total_kcal)
+    activate repo
+    repo -> db : INSERT INTO measurements ... RETURNING id
+    alt пациента или врача нет в базе
+      db --> repo : ForeignKeyViolation
+      repo --> api : исключение
+      api --> ui : 400 «Указан несуществующий врач или пациент»
+      ui --> doctor : сообщение под формой
+    else запись добавлена
+      db --> repo : id
+      repo -> db : SELECT ... JOIN patients, doctors\nWHERE m.id = id
+      db --> repo : строка расчёта
+      repo --> api : Measurement
+      deactivate repo
+      api -> api : COMMIT, measurement.to_dict()
+      api --> ui : 201 Created\n{id, patient_name, products, total_kcal, ...}
+      ui -> ui : очистить список продуктов
+      ui --> doctor : «Сохранено: <пациент>, <приём> — N ккал»
+    end
+  end
+end
+deactivate api
+
+@enduml

@@ -1,0 +1,189 @@
+@startuml class_diagram
+' Диаграмма классов бэкенда информационной системы
+' «Калорийность питания пациентов» (вариант 11).
+' Соответствует коду в папке backend/.
+'
+' Строка ниже включает встроенный в PlantUML движок раскладки,
+' поэтому диаграмма собирается без установки Graphviz.
+!pragma layout smetana
+' Точка в имени пакета (models.py) — не разделитель вложенности
+set separator none
+
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #1F3DA8
+  ArrowColor #333333
+}
+skinparam package {
+  BorderColor #999999
+  FontColor #555555
+}
+
+title Диаграмма классов: калорийность питания пациентов (вариант 11)
+
+package "Модели предметной области (models.py)" {
+  class Doctor <<dataclass>> {
+    + id: int
+    + full_name: str
+    + specialty: str
+    + cabinet: str
+    + reception_time: time
+    --
+    + to_dict(): dict
+  }
+
+  class Patient <<dataclass>> {
+    + id: int
+    + full_name: str
+    + birth_date: date
+    + sex: str
+    + policy_number: str
+    + doctor_id: int | None
+    + doctor_name: str | None
+    --
+    + age(today = None): int
+    + to_dict(): dict
+  }
+
+  class Measurement <<dataclass>> {
+    + id: int
+    + patient_id: int
+    + doctor_id: int | None
+    + meal_type: str
+    + total_kcal: Decimal
+    + measured_at: datetime
+    + products: list[Product]
+    + patient_name: str | None
+    + doctor_name: str | None
+    --
+    + to_dict(): dict
+  }
+
+  class Product <<dataclass>> {
+    + name: str
+    + mass_g: float
+    + kcal_per_100g: float
+    --
+    + kcal: float {property}
+    + as_tuple(): tuple
+    + to_dict(): dict
+  }
+}
+
+package "Доступ к данным (repositories.py)" {
+  class DoctorRepository {
+    - connection: Connection
+    --
+    + find_all(specialty = None): list[Doctor]
+    + find_by_id(doctor_id): Doctor | None
+    + create(data: dict): Doctor
+    + delete(doctor_id): bool
+  }
+
+  class PatientRepository {
+    - connection: Connection
+    --
+    + find_all(doctor_id = None): list[Patient]
+    + find_by_id(patient_id): Patient | None
+    + create(data: dict): Patient
+    + delete(patient_id): bool
+  }
+
+  class MeasurementRepository {
+    - connection: Connection
+    --
+    + find_all(patient_id = None): list[Measurement]
+    + find_by_id(measurement_id): Measurement | None
+    + create(patient_id, doctor_id, meal_type,
+    \tproducts, total): Measurement
+    + delete(measurement_id): bool
+    - {static} _to_model(row): Measurement
+  }
+}
+
+package "Бизнес-логика" {
+  class calculator <<module>> {
+    + GRAMS_PER_PORTION_UNIT = 100
+    --
+    + calculate_product_calories(mass, kcal_per_100g): float
+    + calculate_total_calories(products): float
+    + round_kcal(value): Decimal
+  }
+
+  class validators <<module>> {
+    + MEAL_TYPES = (завтрак, обед, ужин, перекус)
+    + SEXES = (М, Ж)
+    --
+    + validate_doctor(data): dict
+    + validate_patient(data, today = None): dict
+    + validate_measurement(data): dict
+  }
+
+  class ValidationError <<exception>> {
+    + errors: dict
+  }
+}
+
+package "REST API и инфраструктура" {
+  class app <<Flask>> {
+    + create_app(): Flask
+    --
+    GET, POST /api/doctors
+    DELETE /api/doctors/{id}
+    GET, POST /api/patients
+    DELETE /api/patients/{id}
+    GET, POST /api/measurements
+    DELETE /api/measurements/{id}
+    GET /api/health, /api/dictionaries
+  }
+
+  class NotFoundError <<exception>>
+
+  class db <<module>> {
+    + get_connection(dbname = None, autocommit = False): Connection
+  }
+
+  class config <<module>> {
+    + DB_SETTINGS: dict
+    + FLASK_PORT: int
+    --
+    значения читаются из файла .env
+  }
+}
+
+' --- Связи предметной области (как внешние ключи в БД) ---
+Patient "*" --> "0..1" Doctor : лечащий врач >
+Measurement "*" --> "1" Patient : расчёт для >
+Measurement "*" --> "0..1" Doctor : выполнил >
+Measurement *-- "1..*" Product : состав блюда
+
+' --- Зависимости ---
+DoctorRepository ..> Doctor : создаёт
+PatientRepository ..> Patient : создаёт
+MeasurementRepository ..> Measurement : создаёт
+MeasurementRepository ..> Product : создаёт
+
+Product ..> calculator : использует
+validators ..> Product : создаёт
+validators ..> ValidationError : выбрасывает
+
+app ..> validators
+app ..> calculator
+app ..> DoctorRepository
+app ..> PatientRepository
+app ..> MeasurementRepository
+app ..> NotFoundError : выбрасывает
+app ..> db
+db ..> config
+
+note bottom of Measurement
+  Таблица measurements: одна строка — один приём пищи.
+  products хранится в поле JSONB,
+  total_kcal = Σ mass_g × kcal_per_100g / 100
+end note
+
+@enduml
